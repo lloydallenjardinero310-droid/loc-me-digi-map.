@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Loc Me Digi-Map | Offline Churches &amp; Sacred Heritage of San Vicente</title>
+  <meta name="description" content="Offline Navigation and Digital Mapping Application for the Churches and Sacred Heritage of San Vicente, Camarines Norte.">
+  <meta name="theme-color" content="#1d4ed8">
+
+  <!-- Web App Manifest for 100% Offline PWA -->
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Local App Stylesheet (No external CDN dependencies) -->
+  <link rel="stylesheet" href="css/style.css?v=35">
+</head>
+<body>
+
+  <div class="app-wrapper" id="appWrapper">
+    <main class="app-container">
+
+      <!-- ==========================================
+           TOP HEADER & SEARCH BAR
+           ========================================== -->
+      <header class="top-bar">
+        <div class="header-branding">
+          <div class="brand-left-col">
+            <div class="brand-title-wrap">
+              <span class="brand-badge">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path fill-rule="evenodd" d="M11 2h2v1.8h2v1.8h-2V7.8l4 2.8V14l4 2v6H3v-6l4-2v-3.4l4-2.8V5.6H9V3.8h2V2zm-1 20v-4.5a2 2 0 1 1 4 0V22h-4z"/>
+                </svg>
+                LOC ME
+              </span>
+              <h1 class="brand-name">DIGI-MAP</h1>
+            </div>
+            <span class="brand-subtitle">San Vicente Churches • 100% Offline</span>
+          </div>
+
+          <div class="header-actions">
+            <button class="offline-pill" id="offlinePill" type="button" title="Offline storage status — tap for details">
+              <span class="offline-dot"></span>
+              <span id="offlineStatusLabel">Offline Map</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="search-row">
+          <div class="search-bar" id="searchBar">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="search" id="searchInput" placeholder="Search churches, chapels, barangays..." autocomplete="off" aria-label="Search stored churches and chapels" aria-expanded="false" />
+            <button class="search-clear-btn" id="searchClearBtn" type="button" aria-label="Clear search">&times;</button>
+
+            <!-- Offline Search Results Dropdown -->
+            <div class="search-results" id="searchResults" role="listbox"></div>
+          </div>
+
+          <button class="menu-btn" id="menuBtn" type="button" aria-label="Open main menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="17" x2="20" y2="17"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Category & Pilgrimage Filter Chips -->
+        <div class="category-chips-bar" id="categoryChipsBar" role="tablist">
+          <button class="category-chip active" data-category="all" id="chipAll" type="button">
+            <span>All (11)</span>
+          </button>
+          <button class="category-chip parish-chip" data-category="parish" id="chipParish" type="button">
+            <span class="chip-symbol" aria-hidden="true">&#9733;</span>
+            <span>Parish</span>
+          </button>
+          <button class="category-chip visita-chip" data-category="visita" id="chipVisita" type="button">
+            <span>7-Church Visita</span>
+          </button>
+          <button class="category-chip" data-category="chapel" id="chipChapels" type="button">
+            <span>Barangay Chapels</span>
+          </button>
+          <button class="category-chip" data-category="worship" id="chipWorship" type="button">
+            <span>Other Worship</span>
+          </button>
+        </div>
+
+        <!-- Header Collapse Toggle -->
+        <button class="header-collapse-btn" id="headerCollapseBtn" type="button" aria-label="Minimize header" title="Minimize search bar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="18 15 12 9 6 15"/>
+          </svg>
+        </button>
+
+        <!-- Active Filter Indicator Banner -->
+        <div class="active-filter-banner" id="activeFilterBanner" style="display:none;">
+          <span id="filterBannerText">Filtered</span>
+          <button class="filter-banner-close" id="filterBannerClose" type="button" aria-label="Clear category filter">&times;</button>
+        </div>
+      </header>
+
+      <!-- ==========================================
+           PAGE 1: OFFLINE MAP VIEW (OSM Road Graph)
+           ========================================== -->
+      <section class="page active" id="pageMap" aria-label="San Vicente Offline Churches Map">
+        <!-- Interactive Pan & Zoom Offline Geographic Map -->
+        <div class="vector-map-container" id="vectorMapContainer" aria-label="Offline digital map of San Vicente churches and roads"></div>
+
+        <!-- Church Zoom & Barangay Pinpoint HUD (Non-obstructive map overlay) -->
+        <div class="map-focus-card" id="mapFocusCard" style="display:none;" role="region" aria-label="Church zoom and barangay pinpoint controls">
+          <div class="focus-card-top">
+            <div class="focus-card-title-group">
+              <div class="focus-card-heading-row">
+                <strong id="focusPlaceName">Parish of St. Vincent Ferrer</strong>
+                <span class="focus-barangay-badge" id="focusBarangayName">Barangay Poblacion (Kanluran)</span>
+              </div>
+              <div class="focus-meta-row">
+                <span id="focusCoordsText">14.10622°N, 122.87299°E</span>
+                <span aria-hidden="true">&bull;</span>
+                <span id="focusAccuracyText">Mapped parish church (OSM)</span>
+              </div>
+            </div>
+            <button class="focus-close-btn" id="focusCloseBtn" type="button" aria-label="Close church zoom card">&times;</button>
+          </div>
+          <div class="focus-card-actions">
+            <button class="focus-chip-btn primary" id="focusZoomInBtn" type="button">Zoom In +</button>
+            <button class="focus-chip-btn" id="focusZoomOutBtn" type="button">Zoom Out &minus;</button>
+            <button class="focus-chip-btn" id="focusAllBarangaysBtn" type="button">All Barangays</button>
+            <button class="focus-chip-btn pin-btn" id="focusPinModeBtn" type="button" aria-pressed="false">Pin Exact Spot</button>
+            <button class="focus-chip-btn reset-pin-btn" id="focusResetPinBtn" type="button" style="display:none;">Reset OSM</button>
+            <button class="focus-chip-btn" id="focusDetailsBtn" type="button">Details</button>
+          </div>
+          <p class="focus-pick-hint" id="focusPickHint" style="display:none;">Tap exact church or chapel spot on the zoomed map to save offline in this barangay (drag to pan).</p>
+        </div>
+
+        <!-- Current San Vicente Location Picker Banner (for Smart Routing) -->
+        <div class="smart-pick-banner" id="smartPickBanner" style="display:none;" role="status">
+          <span>Tap anywhere on the San Vicente map to set your current location (drag to pan).</span>
+          <button class="focus-chip-btn" id="smartPickCancelBtn" type="button">Cancel</button>
+        </div>
+
+        <!-- Bottom-Left Stacked Active Route & Dynamic Scale Readout -->
+        <div class="map-bottom-left">
+          <div class="map-route-pill" id="mapRoutePill" style="display:none;">
+            <span id="mapRoutePillText">Route plotted</span>
+            <button class="map-route-clear" id="clearMapRouteBtn" type="button" aria-label="Clear map route">&times;</button>
+          </div>
+
+          <div class="map-scale-indicator" id="mapScaleIndicator" aria-live="polite">
+            <div class="scale-bar-row">
+              <div class="scale-bar-line" id="mapScaleBarLine"></div>
+              <span class="scale-bar-text" id="mapScaleText">500 m</span>
+            </div>
+            <span class="map-zoom-tier" id="mapZoomTier">Town &amp; Neighbors</span>
+          </div>
+        </div>
+
+        <!-- Floating Map Controls: Zoom +/-, All Barangays, Visita Trail, Recenter -->
+        <div class="map-floating-actions">
+          <div class="zoom-stack" role="group" aria-label="Map zoom controls">
+            <button class="zoom-btn" id="zoomInBtn" type="button" title="Zoom in closer" aria-label="Zoom in map">+</button>
+            <button class="zoom-btn" id="zoomOutBtn" type="button" title="Zoom out farther" aria-label="Zoom out map">&minus;</button>
+            <button class="zoom-btn zoom-all-btn" id="zoomAllBtn" type="button" title="Zoom out to all 9 barangays" aria-label="Zoom out to all 9 barangays">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 3 21 3 21 9"/>
+                <polyline points="9 21 3 21 3 15"/>
+                <line x1="21" y1="3" x2="14" y2="10"/>
+                <line x1="3" y1="21" x2="10" y2="14"/>
+              </svg>
+            </button>
+          </div>
+          <button class="floating-trail-btn" id="toggleVisitaTrailBtn" type="button" title="Toggle 7-Church Visita Iglesia Trail">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+            <span id="trailBtnText">Visita Trail</span>
+          </button>
+          <button class="recenter-btn" id="recenterBtn" type="button" title="Recenter map on San Vicente Poblacion" aria-label="Recenter map on San Vicente Poblacion">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           PAGE 2: EXPLORE CHURCHES DIRECTORY
+           ========================================== -->
+      <section class="page" id="pageExplore" aria-label="Explore Churches Directory" aria-hidden="true">
+        <div class="page-scroll">
+          <div class="directory-header">
+            <div class="directory-title-area">
+              <span class="eyebrow">SAN VICENTE, CAMARINES NORTE</span>
+              <h2>Explore Churches &amp; Chapels</h2>
+              <p class="directory-sub">St. Vincent Ferrer Parish, barangay chapels across all 9 barangays, and mapped houses of worship stored offline.</p>
+            </div>
+            <div class="directory-stats-row">
+              <span class="count-badge" id="churchesCountBadge">11 Locations</span>
+              <span class="parish-tag">Diocese of Daet</span>
+            </div>
+          </div>
+
+          <div class="church-cards-list" id="churchCardsList"></div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           PAGE 3: FAVORITES & VISITA PILGRIMAGE
+           ========================================== -->
+      <section class="page" id="pageFavorites" aria-label="Favorites and Visita Iglesia" aria-hidden="true">
+        <div class="page-scroll">
+          <!-- Sub-view Switcher: Saved Favorites | Visita Trail -->
+          <div class="segmented-bar" role="tablist" aria-label="Favorites sections">
+            <button class="segmented-btn active" id="favTabSaved" data-subtab="saved" type="button">
+              Saved Favorites (<span id="savedCountNum">0</span>)
+            </button>
+            <button class="segmented-btn" id="favTabVisita" data-subtab="visita" type="button">
+              7-Church Visita (<span id="visitaShortNum">0/7</span>)
+            </button>
+          </div>
+
+          <!-- Saved Favorites View -->
+          <div id="favoritesPanel">
+            <div class="empty-state" id="savedEmptyState">
+              <div class="empty-illustration-container">
+                <svg viewBox="0 0 200 150" fill="none" aria-hidden="true">
+                  <circle cx="100" cy="75" r="56" fill="#dbeafe"/>
+                  <path d="M74 42h52a6 6 0 0 1 6 6v68l-32-20-32 20V48a6 6 0 0 1 6-6z" fill="#2563eb"/>
+                  <path d="M100 58v20m-10-10h20" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <h2 class="empty-title">No Favorite Churches Yet</h2>
+              <p class="empty-subtitle">Save preferred churches and barangay chapels<br>for quick offline access anytime.</p>
+              <button class="primary-btn" id="savedBrowseBtn" type="button">Explore Churches</button>
+            </div>
+
+            <div id="savedPlacesContainer" style="display:none;">
+              <div class="church-cards-list" id="savedCardsList"></div>
+            </div>
+          </div>
+
+          <!-- Visita Iglesia 7-Church Checklist View -->
+          <div id="visitaPanel" style="display:none;">
+            <div class="visita-hero-card">
+              <div class="visita-hero-badge">DEVOTIONAL PILGRIMAGE</div>
+              <h2>Visita Iglesia 7-Church Trail</h2>
+              <p>Track your visits across the mother parish church and San Vicente barangay prayer communities offline.</p>
+
+              <div class="visita-progress-wrap">
+                <div class="visita-progress-bar">
+                  <div class="visita-progress-fill" id="visitaProgressFill" style="width: 0%;"></div>
+                </div>
+                <div class="visita-progress-text">
+                  <span id="visitaProgressCount">0 of 7 Chapels Visited</span>
+                  <span id="visitaProgressPercent">0% Completed</span>
+                </div>
+              </div>
+
+              <div class="visita-actions-row">
+                <button class="primary-btn" id="plotVisitaTrailBtn" type="button">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                  <span>Plot 7-Church Trail on Offline Map</span>
+                </button>
+                <button class="secondary-btn" id="openPrayersModalBtn" type="button">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                  <span>Visita Iglesia Pilgrim Guide</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Smart Routing Callout inside Visita Tab -->
+            <div class="visita-smart-banner" id="visitaSmartBanner">
+              <div class="visita-smart-info">
+                <span class="smart-badge">SMART BISITA IGLESIA</span>
+                <strong id="visitaNearestTitle">Nearest Next Stop: Parish of St. Vincent Ferrer</strong>
+                <p id="visitaNearestSub">From Barangay Poblacion (Kanluran) &bull; 30 m via stored roads</p>
+              </div>
+              <div class="visita-smart-actions">
+                <button class="action-pill-btn btn-route" id="visitaRouteNearestBtn" type="button">Route Next</button>
+                <button class="action-pill-btn" id="visitaChangeOriginBtn" type="button">Set Location</button>
+              </div>
+            </div>
+
+            <div class="visita-stations-list" id="visitaStationsList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           PAGE 4: OFFLINE DIRECTION GUIDE
+           ========================================== -->
+      <section class="page" id="pageGuide" aria-label="Offline Direction Guide" aria-hidden="true">
+        <div class="page-scroll">
+          <!-- Emerging Tech: Smart Routing Suggestion Panel -->
+          <div class="smart-routing-card" id="smartRoutingCard">
+            <div class="smart-card-header">
+              <div>
+                <span class="smart-badge">EMERGING TECH &bull; SMART ROUTING</span>
+                <h3>Nearest Church &amp; Bisita Iglesia</h3>
+              </div>
+              <button class="smart-pick-btn" id="smartPickLocationBtn" type="button" title="Tap anywhere on the offline map to set your current spot in San Vicente">Pick Spot on Map</button>
+            </div>
+
+            <div class="select-field smart-origin-field">
+              <label for="smartLocationSelect">Your Current Location in San Vicente</label>
+              <select id="smartLocationSelect"></select>
+            </div>
+
+            <div class="smart-suggestions-grid">
+              <div class="smart-suggestion-box any-church" id="smartNearestAnyCard">
+                <span class="suggestion-kicker">Nearest Church Overall</span>
+                <strong class="suggestion-title" id="smartNearestAnyName">Parish of St. Vincent Ferrer</strong>
+                <span class="suggestion-meta" id="smartNearestAnyMeta">Barangay Poblacion (Kanluran) &bull; 30 m</span>
+                <button class="suggestion-action-btn" id="smartRouteNearestBtn" type="button">Route to Nearest</button>
+              </div>
+
+              <div class="smart-suggestion-box visita-church" id="smartNearestVisitaCard">
+                <span class="suggestion-kicker">Nearest for Bisita Iglesia</span>
+                <strong class="suggestion-title" id="smartNearestVisitaName">Parish of St. Vincent Ferrer</strong>
+                <span class="suggestion-meta" id="smartNearestVisitaMeta">Station 1 &bull; 7 remaining &bull; 30 m</span>
+                <button class="suggestion-action-btn visita" id="smartRouteVisitaBtn" type="button">Next Bisita Route</button>
+              </div>
+            </div>
+
+            <div class="smart-nearby-wrap">
+              <div class="smart-nearby-header">
+                <span id="smartNearbyHeading">Closest Churches from Current Location</span>
+                <button class="smart-tour-link" id="smartPlotVisitaOrderBtn" type="button">Plot Smart Bisita Order</button>
+              </div>
+              <div class="smart-nearby-list" id="smartNearbyList"></div>
+            </div>
+          </div>
+
+          <!-- Route Configuration Card -->
+          <div class="guide-controls-card">
+            <span class="eyebrow">OFFLINE ROAD ROUTING</span>
+            <h2>Direction Guide</h2>
+            <p class="guide-sub">Calculates shortest connected routes over 401 bundled San Vicente roads without internet access.</p>
+
+            <div class="route-select-group">
+              <div class="select-field">
+                <label for="guideOriginSelect">Starting Point</label>
+                <select id="guideOriginSelect"></select>
+              </div>
+
+              <button class="swap-endpoints-btn" id="swapEndpointsBtn" type="button" title="Swap start and destination" aria-label="Swap starting point and destination">&#8645;</button>
+
+              <div class="select-field">
+                <label for="guideDestinationSelect">Destination Church</label>
+                <select id="guideDestinationSelect"></select>
+              </div>
+            </div>
+
+            <!-- Transport Mode Selector with Offline ETA (Best, Car, Motorcycle, Commute, Walking, Cycling) -->
+            <div class="transpo-selector-wrap">
+              <div class="transpo-mode-strip" role="group" aria-label="Travel mode">
+                <button class="transpo-mode-btn" data-transpo="best" data-mode="drive" id="modeBestBtn" type="button" title="Best Mode">
+                  <span class="transpo-icon-pill">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M21.71 11.29l-9-9a1 1 0 0 0-1.42 0l-9 9a1 1 0 0 0 0 1.42l9 9a1 1 0 0 0 1.42 0l9-9a1 1 0 0 0 0-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 0 1 1-1h5V7.5l3.5 3.5-3.5 3.5z"/>
+                    </svg>
+                  </span>
+                  <span class="transpo-eta-mini" id="etaMiniBest">Best</span>
+                </button>
+                <button class="transpo-mode-btn guide-mode-btn" data-transpo="drive" data-mode="drive" id="modeDriveBtn" type="button" title="Vehicle / Car">
+                  <span class="transpo-icon-pill">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/>
+                    </svg>
+                  </span>
+                  <span class="transpo-eta-mini" id="etaMiniDrive">Car</span>
+                </button>
+                <button class="transpo-mode-btn" data-transpo="motorcycle" data-mode="drive" id="modeMotoBtn" type="button" title="Motorcycle / Tricycle">
+                  <span class="transpo-icon-pill">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M19.44 9.03L15.41 5H11v2h3.59l2 2H5c-2.8 0-5 2.2-5 5s2.2 5 5 5c2.46 0 4.45-1.69 4.9-4h1.65l2.77-2.77c-.21.54-.32 1.14-.32 1.77 0 2.8 2.2 5 5 5s5-2.2 5-5c0-2.65-1.97-4.77-4.56-4.97zM7.82 15C7.4 16.15 6.28 17 5 17c-1.65 0-3-1.35-3-3s1.35-3 3-3c1.28 0 2.4.85 2.82 2H5v2h2.82zM19 17c-1.65 0-3-1.35-3-3s1.35-3 3-3 3 1.35 3 3-1.35 3-3 3z"/>
+                    </svg>
+                  </span>
+                  <span class="transpo-eta-mini" id="etaMiniMoto">Moto</span>
+                </button>
+                <button class="transpo-mode-btn" data-transpo="transit" data-mode="drive" id="modeTransitBtn" type="button" title="Commute / Jeepney">
+                  <span class="transpo-icon-pill">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M12 2c-4 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h2l2-2h4l2 2h2v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-4-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm3.5-6H6V6h5v5zm2 0V6h5v5h-5zm3.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+                    </svg>
+                  </span>
+                  <span class="transpo-eta-mini" id="etaMiniTransit">Transit</span>
+                </button>
+                <button class="transpo-mode-btn guide-mode-btn active" data-transpo="walk" data-mode="walk" id="modeWalkBtn" type="button" title="Walking">
+                  <span class="transpo-icon-pill">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7"/>
+                    </svg>
+                  </span>
+                  <span class="transpo-eta-mini" id="etaMiniWalk">Walk</span>
+                </button>
+                <button class="transpo-mode-btn" data-transpo="cycling" data-mode="walk" id="modeBikeBtn" type="button" title="Cycling">
+                  <span class="transpo-icon-pill">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M15.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM5 12c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5-2.2-5-5-5zm0 8.5c-1.9 0-3.5-1.6-3.5-3.5s1.6-3.5 3.5-3.5 3.5 1.6 3.5 3.5-1.6 3.5-3.5 3.5zm5.8-10l2.4-2.4.8.8c1.3 1.3 3 2.1 5.1 2.1V9c-1.5 0-2.7-.6-3.6-1.5l-1.9-1.9c-.5-.4-1-.6-1.6-.6s-1.1.2-1.4.6L7.8 8.4c-.4.4-.6.9-.6 1.4 0 .6.2 1.1.6 1.4L11 14v5h2v-6.2l-2.2-2.3zM19 12c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5-2.2-5-5-5zm0 8.5c-1.9 0-3.5-1.6-3.5-3.5s1.6-3.5 3.5-3.5 3.5 1.6 3.5 3.5-1.6 3.5-3.5 3.5z"/>
+                    </svg>
+                  </span>
+                  <span class="transpo-eta-mini" id="etaMiniBike">Bike</span>
+                </button>
+              </div>
+              <div class="transpo-track-bar" aria-hidden="true"></div>
+            </div>
+          </div>
+
+          <!-- Empty State when no destination chosen yet -->
+          <div class="empty-state" id="guideEmptyState">
+            <h3 class="empty-title">Choose a Destination Above</h3>
+            <p class="empty-subtitle">Pick any parish church or barangay chapel to view turn-by-turn road directions.</p>
+          </div>
+
+          <!-- Active Calculated Route Container -->
+          <div class="eta-active-card" id="guideActiveContainer" style="display:none;">
+            <div class="eta-dest-photo-banner" id="guideIllustrationBanner">
+              <div id="guideIllustrationSvg" class="place-detail-illustration"></div>
+              <div class="eta-dest-photo-overlay"></div>
+              <span class="eta-dest-badge" id="guideActiveCategory">Principal Parish Church</span>
+              <span class="eta-dest-heritage" id="guideStatusBadge">Road route ready</span>
+            </div>
+
+            <div class="eta-info-wrap">
+              <h3 class="eta-dest-heading" id="guideDestinationName">Parish of St. Vincent Ferrer</h3>
+              <p class="eta-dest-sub" id="guideDestinationDescription">Barangay Poblacion (Kanluran)</p>
+            </div>
+
+            <!-- Route Metrics -->
+            <div class="guide-metrics-grid guide-metrics-grid-4">
+              <div class="metric-box eta-highlight">
+                <span class="metric-label">Est. ETA</span>
+                <strong class="metric-value" id="guideEta">0 min</strong>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label">Road Dist.</span>
+                <strong class="metric-value" id="guideDistance">0 m</strong>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label">Mode</span>
+                <strong class="metric-value" id="guideModeLabel">Walking</strong>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label">Access Link</span>
+                <strong class="metric-value" id="guideAccessDistance">0 m</strong>
+              </div>
+            </div>
+
+            <p class="guide-status-msg" id="guideStatus">Road route ready</p>
+            <p class="guide-route-notice" id="guideRouteNotice"></p>
+
+            <!-- Step-by-step OSM Turn Instructions -->
+            <ol class="guide-steps-list" id="guideSteps"></ol>
+
+            <button class="primary-btn" id="guideViewOnMapBtn" type="button">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+              <span>View Route on Offline Map</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           CHURCH DETAIL BOTTOM SHEET
+           ========================================== -->
+      <div class="place-detail-panel" id="placeDetailPanel" role="dialog" aria-modal="true" aria-labelledby="placeDetailName" aria-hidden="true">
+        <div class="place-detail-handle"></div>
+
+        <!-- Offline Bespoke Church Illustration Banner -->
+        <div class="place-photo-container" id="placePhotoContainer">
+          <div id="placeDetailIllustration" class="place-detail-illustration"></div>
+          <div class="place-photo-overlay"></div>
+          <div class="place-photo-badges">
+            <span id="placeDetailCategoryBadge" class="place-photo-badge category-badge">Principal Parish Church</span>
+            <span id="placeDetailYearBadge" class="place-photo-badge heritage-badge">Diocese of Daet</span>
+          </div>
+          <div class="place-photo-status">
+            <span class="status-dot"></span>
+            <span id="placeDetailStatusText">Feast Day: Last Friday of April</span>
+          </div>
+        </div>
+
+        <div class="place-detail-header">
+          <div>
+            <h2 id="placeDetailName">Parish of St. Vincent Ferrer</h2>
+            <p class="place-local-name" id="placeDetailLocalName">Parokya ni San Vicente Ferrer</p>
+            <div class="place-detail-meta">
+              <span class="meta-barangay" id="placeDetailBarangay">Poblacion Kanluran</span>
+              <span class="meta-dot">&bull;</span>
+              <span class="meta-dist" id="placeDetailDist">Mapped parish church (OSM)</span>
+            </div>
+          </div>
+          <button class="place-detail-close" id="placeDetailClose" type="button" aria-label="Close detail sheet">&times;</button>
+        </div>
+
+        <div class="detail-mass-card">
+          <div class="detail-card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2v5"/>
+              <path d="M9.5 4.5h5"/>
+              <path d="M7 21V10.5L12 7l5 3.5V21"/>
+              <path d="M7 14l-4 2v5h18v-5l-4-2"/>
+              <path d="M10 21v-4a2 2 0 0 1 4 0v4"/>
+            </svg>
+            <span>Ecclesiastical Info &amp; Worship Note</span>
+          </div>
+          <p id="placeDetailMass">Schedule note goes here...</p>
+        </div>
+
+        <div class="detail-desc-card">
+          <div class="detail-card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <span>History &amp; Destination Information</span>
+          </div>
+          <p id="placeDetailDesc">Description goes here...</p>
+        </div>
+
+        <div class="place-highlights" id="placeDetailHighlights"></div>
+
+        <div class="place-detail-actions">
+          <button class="action-btn save-btn" id="savePlaceBtn" type="button" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            <span id="saveBtnText">Save</span>
+          </button>
+          <button class="action-btn visita-toggle-btn" id="visitaPlaceBtn" type="button">
+            <span id="visitaBtnText">Visita Check</span>
+          </button>
+          <button class="action-btn locate-btn" id="locatePlaceBtn" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+            <span>Zoom Pin</span>
+          </button>
+          <button class="action-btn directions-btn" id="directionsPlaceBtn" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+            <span>Directions</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ==========================================
+           SLIDE-OUT MENU DRAWER
+           ========================================== -->
+      <div class="menu-overlay" id="menuOverlay"></div>
+      <nav class="side-menu" id="sideMenu" role="dialog" aria-modal="true" aria-labelledby="menuTitle" aria-hidden="true">
+        <div class="menu-header">
+          <div class="menu-header-text">
+            <h2 id="menuTitle">Menu</h2>
+            <span class="menu-sub">San Vicente Offline Digi-Map</span>
+          </div>
+          <button class="menu-close-btn" id="menuCloseBtn" type="button" aria-label="Close menu">&times;</button>
+        </div>
+
+        <ul class="menu-list">
+          <li class="menu-item highlight-item" data-action="history" tabindex="0">
+            <span>Parish History (St. Vincent Ferrer)</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </li>
+          <li class="menu-item" data-action="visita-guide" tabindex="0">
+            <span>Visita Iglesia Pilgrim Guide</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </li>
+          <li class="menu-item" data-action="about" tabindex="0">
+            <span>About Project &amp; Team Staff</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </li>
+          <li class="menu-item" data-action="settings" tabindex="0">
+            <span>Settings &amp; Offline Access</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </li>
+          <li class="menu-item" data-action="help" tabindex="0">
+            <span>Help &amp; Navigation Notes</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </li>
+        </ul>
+
+        <div class="menu-footer">
+          <p><strong>LOC ME DIGI-MAP</strong></p>
+          <small>San Vicente, Camarines Norte</small>
+        </div>
+      </nav>
+
+      <!-- ==========================================
+           FLOATING BOTTOM NAVIGATION BAR
+           (Aligned 1:1 with Proposal Features)
+           ========================================== -->
+      <nav class="bottom-nav" aria-label="Primary Navigation">
+        <button class="nav-item active" data-page="pageMap" id="navMap" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
+            <line x1="8" y1="2" x2="8" y2="18"/>
+            <line x1="16" y1="6" x2="16" y2="22"/>
+          </svg>
+          <span>Map</span>
+        </button>
+
+        <button class="nav-item" data-page="pageExplore" id="navExplore" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2v5"/>
+            <path d="M9.5 4.5h5"/>
+            <path d="M7 21V10.5L12 7l5 3.5V21"/>
+            <path d="M7 14l-4 2v5h18v-5l-4-2"/>
+            <path d="M10 21v-4a2 2 0 0 1 4 0v4"/>
+          </svg>
+          <span>Explore</span>
+        </button>
+
+        <button class="nav-item" data-page="pageFavorites" id="navFavorites" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+          </svg>
+          <span>Favorites</span>
+        </button>
+
+        <button class="nav-item" data-page="pageGuide" id="navGuide" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+          </svg>
+          <span>Directions</span>
+        </button>
+      </nav>
+
+      <!-- ==========================================
+           MODALS
+           ========================================== -->
+
+      <!-- About & Proposal Credits Modal -->
+      <div class="modal-overlay" id="modalAbout" aria-hidden="true">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+          <button class="modal-close" type="button" data-close="modalAbout" aria-label="Close modal">&times;</button>
+          <span class="eyebrow">PROJECT PROPOSAL ALIGNMENT</span>
+          <h2 id="aboutTitle">Loc Me Digi-Map</h2>
+          <p><strong>Loc Me Digi-Map: An Offline Navigation and Digital Mapping Application for San Vicente, Camarines Norte</strong></p>
+
+          <h3>General Objective</h3>
+          <p>To develop an offline travel and tourism application that helps travelers, pilgrims, and residents find, explore, and navigate to selected destinations and churches in San Vicente, Camarines Norte without continuous internet access.</p>
+
+          <h3>Scope &amp; Limitations</h3>
+          <p>Covers selected destinations and houses of worship within San Vicente using bundled OpenStreetMap geometry. Real-time traffic, live information, and external web services are intentionally excluded for true offline operation.</p>
+
+          <h3>Project Staff</h3>
+          <ul class="team-credits-list">
+            <li><strong>Lloyd Allen Jardinero</strong> – Project Lead &amp; Offline Map Developer</li>
+
+          <p class="modal-version">Loc Me Digi-Map v25 &bull; Offline Church &amp; Heritage Edition</p>
+        </div>
+      </div>
+
+      <!-- Parish History Modal -->
+      <div class="modal-overlay" id="modalHistory" aria-hidden="true">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+          <button class="modal-close" type="button" data-close="modalHistory" aria-label="Close modal">&times;</button>
+          <span class="eyebrow">ECCLESIASTICAL HISTORY</span>
+          <h2 id="historyTitle">Parish of St. Vincent Ferrer</h2>
+          <p>Originally settled in 1771 as Barrio San Antonio and later a religious <em>visita</em> of Talisay, the community was renamed in honor of its patron saint, the Dominican preacher Saint Vincent Ferrer.</p>
+
+          <h3>1877 Diocesan Charter</h3>
+          <p>In October 1877, Bishop Francisco Gainza, OP of the Diocese of Nueva Caceres elevated San Vicente into an independent parish. Today it belongs to the <strong>Roman Catholic Diocese of Daet (Vicariate of St. Peter the Apostle)</strong> and has been administered with care by the Piarist Fathers (SchP).</p>
+
+          <h3>The April Fiesta Tradition</h3>
+          <p>In 1957, Parish Priest <strong>Padre Pablo Balon</strong> and Municipal Mayor <strong>Benjamin Llamanzares</strong> petitioned Bishop Pedro Santos to move the town fiesta from April 5 to the <strong>last Friday of April</strong> so celebrations would never conflict with Holy Week and would honor Friday as the day traditionally devoted to St. Vincent Ferrer.</p>
+        </div>
+      </div>
+
+      <!-- Visita Iglesia Pilgrim Guide Modal -->
+      <div class="modal-overlay" id="modalVisitaGuide" aria-hidden="true">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="visitaGuideTitle">
+          <button class="modal-close" type="button" data-close="modalVisitaGuide" aria-label="Close modal">&times;</button>
+          <span class="eyebrow">TRADITIONAL PILGRIMAGE</span>
+          <h2 id="visitaGuideTitle">Visita Iglesia Tradition</h2>
+          <p>The <strong>Visita Iglesia</strong> is a traditional Catholic devotion of visiting seven churches or chapels to meditate and pray across the parish's local communities.</p>
+
+          <h3>7-Station Municipal Route</h3>
+          <ol class="visita-guide-stations">
+            <li><strong>Station 1:</strong> Parish of St. Vincent Ferrer (Poblacion Kanluran)</li>
+            <li><strong>Station 2:</strong> Barangay Asdum Catholic Chapel</li>
+            <li><strong>Station 3:</strong> Poblacion Silangan Chapel Area</li>
+            <li><strong>Station 4:</strong> Barangay Calabagas Chapel Area</li>
+            <li><strong>Station 5:</strong> Barangay Cabanbanan Chapel Area</li>
+            <li><strong>Station 6:</strong> Barangay Man-Ogob Chapel Area</li>
+            <li><strong>Station 7:</strong> Barangay San Jose Chapel Area</li>
+          </ol>
+          <p>Note: Individual parish chapel schedules and local entrance paths outside central Poblacion should be confirmed on site.</p>
+        </div>
+      </div>
+
+      <!-- Settings & Offline Access Modal -->
+      <div class="modal-overlay" id="modalSettings" aria-hidden="true">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+          <button class="modal-close" type="button" data-close="modalSettings" aria-label="Close modal">&times;</button>
+          <span class="eyebrow">APPLICATION PREFERENCES</span>
+          <h2 id="settingsTitle">Settings &amp; Offline Access</h2>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <label class="setting-title" for="pinsToggle">Show Church Map Pins</label>
+              <p class="setting-desc">Display destination markers on the offline map.</p>
+            </div>
+            <label class="toggle-switch">
+              <input id="pinsToggle" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <label class="setting-title" for="trailToggle">Show Visita Iglesia Trail</label>
+              <p class="setting-desc">Display golden dashed route linking Stations 1–7.</p>
+            </div>
+            <label class="toggle-switch">
+              <input id="trailToggle" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <h3>Offline Map Storage</h3>
+          <p id="offlineDetailText">Bundles all HTML, CSS, church data, and 401 San Vicente road geometry locally in browser cache.</p>
+          <div class="settings-btn-stack">
+            <button class="primary-btn" id="saveOfflineBtn" type="button">Save / Refresh Offline App</button>
+            <button class="secondary-btn" id="clearOfflineBtn" type="button">Remove Offline Download</button>
+            <button class="secondary-btn" id="resetVisitaProgressBtn" type="button">Reset Visita Checklist Progress</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Help Modal -->
+      <div class="modal-overlay" id="modalHelp" aria-hidden="true">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+          <button class="modal-close" type="button" data-close="modalHelp" aria-label="Close modal">&times;</button>
+          <span class="eyebrow">HOW TO USE</span>
+          <h2 id="helpTitle">Offline Guide &amp; Road Notes</h2>
+          <p><strong>Zoom In / Zoom Out &amp; Barangay Pinpointing:</strong> Scroll your mouse wheel, pinch on touchscreens, or use <strong>+ / &minus;</strong> and the expand button to zoom between street-lot pinpoint view and all 9 barangays. Tap <strong>Zoom Pin</strong> on any church card to focus closely on its barangay location, and use <strong>Pin Exact Spot</strong> to save an exact local pin offline.</p>
+          <p><strong>Solid vs. Dashed Route Lines:</strong> Solid blue routes follow actual mapped OpenStreetMap roads. Dashed lines indicate remaining unmapped ground access where you should follow local street signs.</p>
+          <p><strong>Offline Readiness:</strong> Open once while connected on localhost or HTTPS so the service worker caches all files, then reopen anytime without mobile data or Wi-Fi.</p>
+        </div>
+      </div>
+
+      <!-- Toast Notification -->
+      <div class="app-toast" id="appToast" role="status" aria-live="polite"></div>
+
+    </main>
+  </div>
+
+  <!-- Local Offline Application Scripts (Zero external CDN calls) -->
+  <script src="data/road-network.js?v=35"></script>
+  <script src="js/places.js?v=35"></script>
+  <script src="js/guide.js?v=35"></script>
+  <script src="js/routing.js?v=35"></script>
+  <script src="js/smart-routing.js?v=35"></script>
+  <script src="js/road-map.js?v=35"></script>
+  <script src="js/app.js?v=35"></script>
+</body>
+</html>
